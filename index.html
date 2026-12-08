@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <meta name="color-scheme" content="dark" />
+  <title>Список задач</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #1a1a2e;
+      --card: #16213e;
+      --accent: #e94560;
+      --accent-hover: #ff5c77;
+      --accent-soft: #ff8095;
+      --text: #e8eaf2;
+      --muted: #8b93b0;
+      --border: #22304d;
+      --border-hover: #2e3f63;
+      --transition: 0.3s ease;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      -webkit-tap-highlight-color: transparent;
+      position: relative;
+      overflow-x: hidden;
+      isolation: isolate;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -2;
+      pointer-events: none;
+      background-image: url("./background.png");
+      background-image: -webkit-image-set(
+        url("./background.webp") 1x,
+        url("./background.png") 1x
+      );
+      background-image: image-set(
+        url("./background.webp") 1x,
+        url("./background.png") 1x
+      );
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: blur(2px);
+      opacity: 0.55;
+      transform: scale(1.05);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+      background: rgba(15, 15, 30, 0.8);
+    }
+
+    .app {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(22, 33, 62, 0.85);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .app-header__main {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: 0.3px;
+    }
+
+    .counter {
+      margin: 0;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      color: var(--accent-soft);
+      background: rgba(233, 69, 96, 0.12);
+      border-radius: 999px;
+      white-space: nowrap;
+      transition: color var(--transition), background var(--transition);
+    }
+
+    .task-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .task-form.shake {
+      animation: shake 0.3s ease;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
+
+    .task-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 44px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .task-input::placeholder {
+      color: var(--muted);
+    }
+
+    .task-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.25);
+    }
+
+    .btn-add,
+    .btn-download {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 12px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background var(--transition), transform var(--transition),
+        box-shadow var(--transition);
+    }
+
+    .btn-add:active,
+    .btn-download:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .btn-add:focus-visible,
+    .btn-download:focus-visible,
+    .btn-clear:focus-visible,
+    .btn-delete:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 54px;
+      padding: 5px 6px 5px 5px;
+      background: rgba(30, 45, 80, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: opacity var(--transition), transform var(--transition),
+        background var(--transition), border-color var(--transition);
+    }
+
+    .task.appear {
+      animation: appear 0.3s ease;
+    }
+
+    @keyframes appear {
+      from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .task.removing {
+      opacity: 0;
+      transform: translateX(30px) scale(0.95);
+      pointer-events: none;
+    }
+
+    .task-toggle {
+      position: relative;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .task-checkbox {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .checkbox-visual {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border: 2px solid var(--border-hover);
+      border-radius: 6px;
+      background: #10182a;
+      transition: background var(--transition), border-color var(--transition);
+    }
+
+    .checkbox-visual::after {
+      content: "";
+      width: 5px;
+      height: 10px;
+      margin-top: -2px;
+      border: solid #fff;
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg) scale(0);
+      transition: transform 0.2s ease;
+    }
+
+    .task.completed .checkbox-visual {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .task.completed .checkbox-visual::after {
+      transform: rotate(45deg) scale(1);
+    }
+
+    .task-checkbox:focus-visible + .checkbox-visual {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .task-text {
+      flex: 1;
+      min-width: 0;
+      font-size: 1rem;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+      transition: color var(--transition);
+    }
+
+    .task.completed .task-text {
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    .btn-delete {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      font-size: 1.05rem;
+      color: var(--muted);
+      background: var(--card);
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition),
+        transform var(--transition);
+    }
+
+    .btn-delete:active {
+      transform: scale(0.92);
+      color: var(--accent);
+      background: #2a1a28;
+    }
+
+    .empty-state {
+      margin: 8px 0;
+      padding: 28px 10px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .footer-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 18px;
+    }
+
+    .btn-clear {
+      min-height: 40px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      color: var(--accent-soft);
+      background: var(--card);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition),
+        opacity var(--transition);
+    }
+
+    .btn-clear:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .noscript {
+      margin: 0 0 16px;
+      padding: 12px 14px;
+      color: #ffd166;
+      background: rgba(255, 209, 102, 0.1);
+      border: 1px solid rgba(255, 209, 102, 0.4);
+      border-radius: 10px;
+    }
+
+    /* Hover-эффекты только для устройств с курсором, чтобы не «залипали» на тач-экранах */
+    @media (hover: hover) and (pointer: fine) {
+      .task:hover {
+        border-color: var(--border-hover);
+      }
+
+      .btn-add:hover,
+      .btn-download:hover {
+        background: var(--accent-hover);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 16px rgba(233, 69, 96, 0.3);
+      }
+
+      .btn-delete:hover {
+        color: var(--accent);
+        background: #2a1a28;
+      }
+
+      .btn-clear:hover:not(:disabled) {
+        color: #fff;
+        background: var(--accent);
+      }
+    }
+
+    @media (max-width: 480px) {
+      body {
+        padding: 12px 10px;
+      }
+
+      body::before {
+        filter: blur(2px);
+      }
+
+      .app {
+        padding: 18px;
+        border-radius: 12px;
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+      }
+
+      h1 {
+        font-size: 1.25rem;
+      }
+
+      .btn-add,
+      .btn-download,
+      .btn-clear,
+      .task-toggle {
+        min-height: 44px;
+      }
+
+      .task-toggle {
+        width: 44px;
+        height: 44px;
+      }
+
+      .btn-delete {
+        width: 44px;
+        height: 44px;
+      }
+
+      .btn-clear {
+        padding: 10px 16px;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .task-form {
+        flex-direction: column;
+      }
+
+      .btn-add {
+        width: 100%;
+        padding: 12px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="app-header">
+      <div class="app-header__main">
+        <h1>Список задач</h1>
+        <button class="btn-download" id="downloadBtn" type="button">
+          Скачать
+        </button>
+      </div>
+      <p class="counter" id="counter" role="status" aria-live="polite">
+        Выполнено: 0 из 0
+      </p>
+    </header>
+
+    <main>
+      <noscript>
+        <p class="noscript">Для работы приложения включите JavaScript.</p>
+      </noscript>
+
+      <form class="task-form" id="taskForm" autocomplete="off">
+        <label class="sr-only" for="taskInput">Что нужно сделать?</label>
+        <input
+          class="task-input"
+          id="taskInput"
+          type="text"
+          placeholder="Что нужно сделать?"
+          maxlength="200"
+        />
+        <button class="btn-add" type="submit">Добавить</button>
+      </form>
+
+      <p class="empty-state" id="emptyState" role="status" aria-live="polite">
+        Список пуст. Добавьте первую задачу!
+      </p>
+
+      <ul class="task-list" id="taskList" aria-label="Список задач"></ul>
+
+      <div class="footer-actions">
+        <button
+          class="btn-clear"
+          id="clearBtn"
+          type="button"
+          aria-label="Очистить выполненные задачи"
+          disabled
+        >
+          Очистить выполненные
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var STORAGE_KEY = "todo-list-tasks";
+
+      var form = document.getElementById("taskForm");
+      var input = document.getElementById("taskInput");
+      var list = document.getElementById("taskList");
+      var emptyState = document.getElementById("emptyState");
+      var counter = document.getElementById("counter");
+      var clearBtn = document.getElementById("clearBtn");
+      var downloadBtn = document.getElementById("downloadBtn");
+
+      var tasks = loadTasks();
+
+      // Учитывает системную настройку «уменьшить движение»
+      var reducedMotion = window.matchMedia
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : { matches: false };
+
+      // Возвращает длительность анимации удаления в миллисекундах
+      function removeDelay() {
+        return reducedMotion.matches ? 0 : 300;
+      }
+
+      // Загружает и валидирует задачи из localStorage
+      function loadTasks() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+
+          var parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+
+          var seenIds = new Set();
+          var result = [];
+
+          parsed.forEach(function (item) {
+            if (!item || typeof item.text !== "string") return;
+
+            var text = item.text.trim();
+            if (!text) return;
+
+            var id = item.id != null ? String(item.id) : makeId();
+            while (seenIds.has(id)) id = makeId();
+            seenIds.add(id);
+
+            result.push({
+              id: id,
+              text: text,
+              completed: item.completed === true
+            });
+          });
+
+          return result;
+        } catch (error) {
+          return [];
+        }
+      }
+
+      // Сохраняет текущий список задач в localStorage
+      function saveTasks() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        } catch (error) {
+          // Хранилище может быть недоступно — приложение продолжит работать
+        }
+      }
+
+      // Генерирует уникальный идентификатор задачи
+      function makeId() {
+        if (window.crypto && typeof window.crypto.randomUUID === "function") {
+          return window.crypto.randomUUID();
+        }
+        return Date.now().toString(36) + Math.random().toString(36).slice(2);
+      }
+
+      // Формирует подпись чекбокса в зависимости от статуса задачи
+      function checkboxLabel(task) {
+        return task.completed
+          ? "Снять отметку с задачи «" + task.text + "»"
+          : "Отметить задачу «" + task.text + "» выполненной";
+      }
+
+      // Создаёт DOM-элемент задачи; animate запускает анимацию появления
+      function createTaskElement(task, animate) {
+        var li = document.createElement("li");
+        li.className = "task";
+        li.dataset.id = task.id;
+        if (task.completed) li.classList.add("completed");
+        if (animate) li.classList.add("appear");
+
+        var toggle = document.createElement("label");
+        toggle.className = "task-toggle";
+
+        var checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "task-checkbox";
+        checkbox.checked = task.completed;
+        checkbox.setAttribute("aria-label", checkboxLabel(task));
+
+        var visual = document.createElement("span");
+        visual.className = "checkbox-visual";
+        visual.setAttribute("aria-hidden", "true");
+
+        toggle.appendChild(checkbox);
+        toggle.appendChild(visual);
+
+        var text = document.createElement("span");
+        text.className = "task-text";
+        text.textContent = task.text;
+
+        var deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn-delete";
+        deleteBtn.textContent = "\u2715";
+        deleteBtn.setAttribute("aria-label", "Удалить задачу «" + task.text + "»");
+
+        li.appendChild(toggle);
+        li.appendChild(text);
+        li.appendChild(deleteBtn);
+        return li;
+      }
+
+      // Обновляет счётчик и доступность кнопки «Очистить выполненные»
+      function updateStats() {
+        var done = 0;
+        tasks.forEach(function (task) {
+          if (task.completed) done++;
+        });
+
+        counter.textContent = "Выполнено: " + done + " из " + tasks.length;
+        clearBtn.disabled = done === 0;
+      }
+
+      // Полностью перерисовывает список; addedId — id новой задачи для анимации
+      function render(addedId) {
+        list.textContent = "";
+        tasks.forEach(function (task) {
+          list.appendChild(createTaskElement(task, task.id === addedId));
+        });
+        emptyState.hidden = tasks.length > 0;
+        updateStats();
+      }
+
+      // Возвращает фокус на ближайшую оставшуюся задачу после удаления
+      function restoreFocusAfterRemoval(index) {
+        var items = list.querySelectorAll(".task");
+        var target = items[index] || items[index - 1] || null;
+
+        if (target) {
+          var btn = target.querySelector(".btn-delete");
+          if (btn) {
+            btn.focus();
+            return;
+          }
+        }
+        input.focus();
+      }
+
+      // Добавляет новую задачу; пустые значения игнорируются
+      function addTask() {
+        var text = input.value.trim();
+        if (!text) {
+          form.classList.remove("shake");
+          void form.offsetWidth;
+          form.classList.add("shake");
+          input.focus();
+          return;
+        }
+
+        var task = {
+          id: makeId(),
+          text: text,
+          completed: false
+        };
+
+        tasks.push(task);
+        saveTasks();
+        input.value = "";
+        render(task.id);
+        input.focus();
+      }
+
+      // Удаляет задачу с плавной анимацией исчезновения
+      function deleteTask(li) {
+        if (!li || li.classList.contains("removing")) return;
+
+        var id = li.dataset.id;
+        var index = -1;
+        for (var i = 0; i < tasks.length; i++) {
+          if (tasks[i].id === id) {
+            index = i;
+            break;
+          }
+        }
+        var hadFocus = li.contains(document.activeElement);
+
+        li.classList.add("removing");
+        li.querySelectorAll("input, button").forEach(function (el) {
+          el.disabled = true;
+        });
+
+        window.setTimeout(function () {
+          tasks = tasks.filter(function (task) {
+            return task.id !== id;
+          });
+          saveTasks();
+          render();
+          if (hadFocus) restoreFocusAfterRemoval(index);
+        }, removeDelay());
+      }
+
+      // Очищает все выполненные задачи с анимацией
+      function clearCompleted() {
+        if (clearBtn.disabled) return;
+
+        var completed = Array.prototype.slice.call(
+          list.querySelectorAll(".task.completed")
+        );
+        if (!completed.length) return;
+
+        var hadFocus =
+          document.activeElement === clearBtn ||
+          completed.some(function (li) {
+            return li.contains(document.activeElement);
+          });
+
+        completed.forEach(function (li) {
+          if (li.classList.contains("removing")) return;
+          li.classList.add("removing");
+          li.querySelectorAll("input, button").forEach(function (el) {
+            el.disabled = true;
+          });
+        });
+
+        window.setTimeout(function () {
+          tasks = tasks.filter(function (task) {
+            return !task.completed;
+          });
+          saveTasks();
+          render();
+          if (hadFocus) input.focus();
+        }, removeDelay());
+      }
+
+      // Отправка формы: кнопка «Добавить» или клавиша Enter
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        addTask();
+      });
+
+      // Переключение статуса выполнения без полной перерисовки списка
+      list.addEventListener("change", function (event) {
+        var checkbox = event.target.closest(".task-checkbox");
+        if (!checkbox) return;
+
+        var li = checkbox.closest(".task");
+        if (!li) return;
+
+        var task = null;
+        for (var i = 0; i < tasks.length; i++) {
+          if (tasks[i].id === li.dataset.id) {
+            task = tasks[i];
+            break;
+          }
+        }
+        if (!task) return;
+
+        task.completed = checkbox.checked;
+        li.classList.toggle("completed", task.completed);
+        checkbox.setAttribute("aria-label", checkboxLabel(task));
+        saveTasks();
+        updateStats();
+      });
+
+      // Делегирование клика по кнопке удаления
+      list.addEventListener("click", function (event) {
+        var btn = event.target.closest(".btn-delete");
+        if (!btn) return;
+        deleteTask(btn.closest(".task"));
+      });
+
+      clearBtn.addEventListener("click", clearCompleted);
+
+      // Скачивает текущую страницу как HTML-файл
+      downloadBtn.addEventListener("click", function () {
+        var html = document.documentElement.outerHTML;
+        var blob = new Blob([html], { type: "text/html" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "todo-list.html";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
